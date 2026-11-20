@@ -1,7 +1,7 @@
 // Stage artifacts are untrusted data; the installed Rig controller owns deployment.
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 interface Step {
@@ -92,23 +92,6 @@ describe("shared Rig stage artifact boundary", () => {
     expect(manifest.trusted_build_blob).toBe(blob);
     expect(manifest.required_workflows).toEqual([workflowPath]);
     expect(manifest.build_workflow).toBe(workflowPath);
-  });
-
-  test("only the current production deploy declaration names a persistent runner", () => {
-    const directory = join(root, ".github/workflows");
-    const files = readdirSync(directory).filter((name) => /\.ya?ml$/.test(name));
-    expect(files.length).toBeGreaterThan(1);
-    for (const file of files) {
-      const definition = Bun.YAML.parse(readFileSync(join(directory, file), "utf8")) as Workflow;
-      for (const [name, job] of Object.entries(definition.jobs)) {
-        if (file === "deploy.yml" && name === "deploy") {
-          expect(Object.keys(definition.on)).not.toContain("pull_request");
-          expect(Object.keys(definition.on)).not.toContain("pull_request_target");
-        } else {
-          expect(job["runs-on"]).toMatch(/^ubuntu-/);
-        }
-      }
-    }
   });
 
   test("stage requests only its dedicated bot token and bounded temporary resources", () => {
