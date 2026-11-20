@@ -3,10 +3,10 @@
 Production runs on the home server `bananapi-m4` (Banana Pi BPI-M4, Armbian trixie arm64,
 2 GB RAM, root on a microSD card), next to ExpenseSyncBot and HyperCalendarBot.
 SSH: `root@bananapi-m4` or `ultra@bananapi-m4` over Tailscale (LAN `192.168.0.42`).
-The host is declared in `machines/bananapi-m4` of the homelab repository
+The base host is declared in `machines/bananapi-m4` of the homelab repository
 (alex-mextner/ha-configs-rs-bg-spomenik): Bun, the `hsb` user, the systemd unit, the
-sudo rule and the runner's directory come from there; this repository owns the
-checkout and the deploy.
+service configuration comes from there. This repository owns the application and hosted CI;
+the shared Rig production receiver owns trusted deployment admission.
 
 ## Runtime
 
@@ -30,24 +30,28 @@ Cloudflare Tunnel `bananapi-m4` (remotely managed; cloudflared runs on the host 
 Compose stack `/srv/compose/cloudflared`) routes `hyper-summary-bot.mextner.com` →
 `http://localhost:3003`. There is no Caddy site for the bot.
 
-## CI deploy
+## CI producer and trusted deployment
 
-`.github/workflows/deploy.yml`: on push to `main` (or a manual dispatch on `main`; a
-dispatch from another branch only runs `test`) the `test`
-job runs on GitHub-hosted runners, then `deploy` runs on the repo-scoped
-self-hosted runner `bananapi-hsb` (labels `bananapi-m4`, `hyper-summary-bot`; installed at
-`/var/lib/hsb/actions-runner` as `hsb`, systemd unit
-`actions.runner.alex-mextner-HyperSummaryBot.bananapi-hsb.service`). It checks out the
-exact tested SHA, installs dependencies, runs `bun run db:migrate`, restarts the unit
-with `sudo -n /usr/bin/systemctl restart hyper-summary-bot.service` (the runner user's
-only root right, `/etc/sudoers.d/hsb-deploy`) and waits until `/healthz` reports the
-new `buildSha`.
+`.github/workflows/deploy.yml` runs the complete `test` gate on GitHub-hosted
+runners with Bun 1.4.2. Repository workflows have no self-hosted job and receive no
+production credentials. A workflow dispatch remains useful for diagnostics; only
+an exact successful, completed **push** run for current `main` is eligible for
+automatic production admission.
 
-The repo is public. No workflow in the repo runs PR code on the self-hosted runner,
-but a fork PR can add its own workflow that targets it, and that would run as
-`hsb` with access to `.env` and the session. Fork runs need maintainer
-approval for every external contributor (`all_external_contributors` policy):
-never approve a fork run that adds or edits `.github/workflows/*`.
+The separately installed Rig production controller checks that repository,
+workflow, SHA, run and attempt, then sends a fixed request to the root-owned
+receiver on the Banana Pi. The receiver rechecks current main and successful CI
+under its deployment lock, preserves dirty production changes by refusing an
+unsafe update, and verifies the running `buildSha` plus health. The operator
+`rig bot-stage production-gate --repository alex-mextner/HyperSummaryBot --sha SHA`
+requires the authenticated host proof for that exact release.
+
+The old runner `bananapi-hsb` and its deployment sudo rule are migration cleanup,
+not part of the new automatic path. Drain and stop the runner before the receiver
+changes the checkout; remove registration and obsolete credentials only after the
+new route and current production health have been proved. A source merge alone
+is not a verified takeover. See [the shared deployment system](../stage-isolation.md#trusted-production-handoff)
+and [Rig issue 983](https://git.hyperide.ai/ultrabricks/rig-cli/issues/983).
 
 ## Manual operations
 
@@ -59,32 +63,28 @@ curl -s localhost:3003/healthz
 
 ### Keeping the bot down
 
-Stopping the unit doesn't keep the bot down: the next deploy's `systemctl restart`
-starts it again, and so does a reboot. To keep it down (MTProto account
-administration, see `mtproto-admin.md`), disable the runner first. Disabling the
-runner cancels a running deploy, possibly after its `git checkout` and before
-`bun install`/`db:migrate`; the running bot still reports its old `buildSha`, but the
-next start would run the new SHA without its install or migrations. So first check
-that no deploy is running (`gh run list -R alex-mextner/HyperSummaryBot --workflow
-deploy.yml --status in_progress` is empty), and wait for it if one is:
+Before MTProto account administration, pause trusted admission and drain any
+activation. On the operator machine, stop
+`rig-bot-production-controller.timer`. On the Banana Pi, invoke the authenticated
+root receiver `rig-bot-production pause summary`: it takes the same deployment
+lock, waits or reports lock-busy, and persists a root-owned maintenance flag.
+Proceed only after pause succeeds. The flag prevents new admissions until an
+explicit `resume summary`; an ordinary stopped/unhealthy app is never restarted
+automatically by the controller.
 
-```bash
-sudo systemctl disable --now actions.runner.alex-mextner-HyperSummaryBot.bananapi-hsb.service
-sudo systemctl disable --now hyper-summary-bot
-! systemctl is-active hyper-summary-bot
-# ... work ...
-sudo systemctl enable --now hyper-summary-bot
-sudo systemctl enable --now actions.runner.alex-mextner-HyperSummaryBot.bananapi-hsb.service
-```
+After that, disable and stop `hyper-summary-bot.service`, verify it is inactive,
+and perform the administration. Do not run another client against the live shared
+MTProto session. When finished, restore the service, verify its existing revision
+and health, invoke `rig-bot-production resume summary`, then restart the operator
+timer. If the installed receiver has not yet been migrated, use the legacy drain
+procedure only: stop the old runner after its current deployment finishes, then
+stop the app. Do not re-enable a retired runner as part of the new procedure.
 
-If a deploy was cancelled anyway (before re-enabling, `git -C /srv/hyper-summary-bot
-rev-parse HEAD` differs from the last successful deploy, `gh run list -R
-alex-mextner/HyperSummaryBot --workflow deploy.yml --branch main --status success -L 1
---json headSha`), its checkout may sit at a SHA whose dependencies or
-migrations didn't finish. Then bring the bot back with `sudo systemctl enable
-hyper-summary-bot` (no `--now`), enable the runner, and re-run the deploy on `main`
-(`gh workflow run deploy.yml -R alex-mextner/HyperSummaryBot --ref main`): its restart
-starts the bot only after install and migrate.
+An interrupted activation can leave a checkout different from the live process.
+Compare the root receipt, checked-out SHA and `/healthz` before restarting it;
+resolve a partial activation through the trusted controller's preserved evidence
+and exact-source gates. A healthy old process alone does not prove that the files
+for its next restart are complete.
 
 For a consistent manual backup, keep the bot down as above (a plain stop isn't enough)
 and copy each SQLite file together with its `-wal`/`-shm`, or use `sqlite3 .backup` /

@@ -94,3 +94,21 @@ manifest repeats the expected username so configuration-only startup checks use 
 same explicit settings. A local username string is not the token identity check.
 Application state is a private writable tmpfs at `/app/data`; the image filesystem
 remains read-only.
+
+## Trusted production handoff
+
+`deploy.yml` retains the GitHub-hosted `test` job and the tested Bun version. The self-hosted activation job is removed.
+
+Production activation belongs to the root-owned Rig controller and fixed host
+adapters. Admission requires the current default-branch SHA and its latest
+completed successful push run; the receiver checks that identity again after
+acquiring the deployment lock. A PR artifact cannot select an executable, a host
+path or a production credential. Existing application credentials remain private
+on the production host.
+
+Install and verify the trusted replacement before retiring the old repository
+runner registrations. Then remove obsolete repository-level production and SSH
+secrets and verify the remaining secret names. Dedicated staging and QA secrets
+also stay in the private operator configuration, outside PR-controlled workflows.
+See Rig's `docs/bot-production.md` for the common controller, health and rollback
+contract. This source change alone is not evidence that host takeover has occurred.

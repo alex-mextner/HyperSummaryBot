@@ -87,9 +87,9 @@ commits and pushes fail closed.
 Never stage all files without inspecting status. No new production `any` casts,
 raw SQL interpolation from user input, or silently swallowed operational errors.
 
-Use PRs and exact tested SHAs. GitHub Actions deploys main through the configured
-workflow; unavailable hosted CI requires the established local gates, not omitted
-checks. Before migration/reload, verify the actual runtime path and preserve dirty
+Use PRs and exact tested SHAs. GitHub Actions tests main through the hosted producer. The separately installed
+Rig receiver deploys only the exact completed successful current-main push run;
+unavailable or failed hosted CI cannot become a successful admission. Before migration/reload, verify the actual runtime path and preserve dirty
 production changes. Health distinguishes liveness/build identity from true
 readiness, ingestion freshness or successful Telegram delivery.
 
@@ -97,8 +97,8 @@ Production: home server `bananapi-m4` (Banana Pi BPI-M4, Armbian arm64, 2 GB RAM
 `root@bananapi-m4` over Tailscale), `/srv/hyper-summary-bot` as `hsb`, run by the
 systemd unit `hyper-summary-bot.service` with Bun 1.4.2 (`/usr/local/bin/bun`), logs in
 the journal. Public ingress is the Cloudflare Tunnel `bananapi-m4`:
-`hyper-summary-bot.mextner.com` → `localhost:3003`. Deploys run on the repo's
-self-hosted runner there; see `docs/operations/deployment.md`. Health endpoint:
+`hyper-summary-bot.mextner.com` → `localhost:3003`. The root-owned Rig receiver owns deployments; repository workflows use hosted
+runners only. See `docs/operations/deployment.md` and its maintenance pause procedure. Health endpoint:
 `https://hyper-summary-bot.mextner.com/healthz`.
 
 ## Evidence and housekeeping
