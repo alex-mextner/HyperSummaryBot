@@ -1,9 +1,49 @@
 import { describe, test, expect } from "bun:test";
 import "../../setup";
 
-import { claudeClient, zaiClient, hfClient, groqClient } from "../../../src/services/ai/clients";
+import {
+  claudeClient,
+  claudeClients,
+  zaiClient,
+  hfClient,
+  groqClient,
+  withClaudeCredentials,
+} from "../../../src/services/ai/clients";
 
 describe("AI Clients", () => {
+  test("Claude tries the second fallback after two rejected credentials", async () => {
+    const original = { ...process.env };
+    try {
+      process.env.CLAUDE_API_TOKEN = "synthetic-primary";
+      process.env.CLAUDE_API_TOKEN2 = "synthetic-secondary";
+      process.env.CLAUDE_API_TOKEN3 = "synthetic-third";
+      const attempts: (string | null)[] = [];
+      const result = await withClaudeCredentials(async (client) => {
+        attempts.push(client.apiKey);
+        if (attempts.length < 3) throw { status: 401 };
+        return "ok";
+      }, new AbortController().signal);
+      expect(result).toBe("ok");
+      expect(attempts).toEqual(["synthetic-primary", "synthetic-secondary", "synthetic-third"]);
+    } finally {
+      process.env = original;
+    }
+  });
+  test("the second fallback can be the only configured Claude credential", () => {
+    const original = { ...process.env };
+    try {
+      delete process.env.CLAUDE_API_TOKEN;
+      delete process.env.CLAUDE_API_TOKEN2;
+      process.env.CLAUDE_API_TOKEN3 = "synthetic-third";
+      expect(claudeClient().apiKey).toBe("synthetic-third");
+      expect(claudeClients()).toHaveLength(1);
+      process.env.CLAUDE_API_TOKEN = "synthetic-third";
+      expect(claudeClients()).toHaveLength(1);
+    } finally {
+      process.env = original;
+    }
+  });
+
   test("Claude uses the configured API endpoint and no hidden retries", () => {
     const original = process.env.CLAUDE_API_TOKEN;
     try {

@@ -134,7 +134,7 @@ interface ProviderSlot {
 function buildChain(fast: boolean): ProviderSlot[] {
   const config = loadConfig();
   const chain: ProviderSlot[] = [];
-  if (config.CLAUDE_API_TOKEN || config.CLAUDE_API_TOKEN2) {
+  if (config.CLAUDE_API_TOKEN || config.CLAUDE_API_TOKEN2 || config.CLAUDE_API_TOKEN3) {
     chain.push({
       name: "Claude",
       client: claudeClient,

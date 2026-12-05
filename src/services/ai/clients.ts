@@ -15,7 +15,7 @@ export function claudeClients(): OpenAI[] {
   const config = loadConfig();
   const tokens = [
     ...new Set(
-      [config.CLAUDE_API_TOKEN, config.CLAUDE_API_TOKEN2].filter(
+      [config.CLAUDE_API_TOKEN, config.CLAUDE_API_TOKEN2, config.CLAUDE_API_TOKEN3].filter(
         (token): token is string => !!token,
       ),
     ),
