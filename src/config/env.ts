@@ -7,6 +7,7 @@ export interface EnvConfig {
   // AI Primary — Claude
   CLAUDE_API_TOKEN?: string;
   CLAUDE_API_TOKEN2?: string;
+  CLAUDE_API_TOKEN3?: string;
   CLAUDE_BASE_URL: string;
   CLAUDE_MODEL: string;
   CLAUDE_FAST_MODEL: string;
@@ -86,6 +87,7 @@ export function loadConfig(): EnvConfig {
 
     CLAUDE_API_TOKEN: process.env.CLAUDE_API_TOKEN?.trim() || undefined,
     CLAUDE_API_TOKEN2: process.env.CLAUDE_API_TOKEN2?.trim() || undefined,
+    CLAUDE_API_TOKEN3: process.env.CLAUDE_API_TOKEN3?.trim() || undefined,
     CLAUDE_BASE_URL: process.env.CLAUDE_BASE_URL || "https://api.anthropic.com/v1/",
     CLAUDE_MODEL: process.env.CLAUDE_MODEL || "claude-sonnet-5-5",
     CLAUDE_FAST_MODEL: process.env.CLAUDE_FAST_MODEL || "claude-haiku-5-5",

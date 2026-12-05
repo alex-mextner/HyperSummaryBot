@@ -25,6 +25,7 @@ describe("loadConfig", () => {
     "DATABASE_PATH",
     "CLAUDE_API_TOKEN",
     "CLAUDE_API_TOKEN2",
+    "CLAUDE_API_TOKEN3",
     "CLAUDE_BASE_URL",
     "CLAUDE_MODEL",
     "CLAUDE_FAST_MODEL",
@@ -97,6 +98,15 @@ describe("loadConfig", () => {
     expect(config.CLAUDE_FAST_MODEL).toBe("claude-haiku-5-5");
     process.env.CLAUDE_API_TOKEN = "  test-claude-key  ";
     expect(loadConfig().CLAUDE_API_TOKEN).toBe("test-claude-key");
+  });
+
+  test("reads the optional third Claude credential without requiring earlier credentials", () => {
+    expect(loadConfig().CLAUDE_API_TOKEN3).toBeUndefined();
+    process.env.CLAUDE_API_TOKEN3 = "  synthetic-third  ";
+    const config = loadConfig();
+    expect(config.CLAUDE_API_TOKEN3).toBe("synthetic-third");
+    expect(config.CLAUDE_API_TOKEN).toBeUndefined();
+    expect(config.CLAUDE_API_TOKEN2).toBeUndefined();
   });
 
   test("reads NODE_ENV and DATABASE_PATH from env", () => {

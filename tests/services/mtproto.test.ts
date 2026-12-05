@@ -1,4 +1,4 @@
-import { mock, describe, test, expect, beforeEach } from "bun:test";
+import { mock, describe, test, expect, beforeEach, afterEach } from "bun:test";
 import "../setup";
 import { Database } from "bun:sqlite";
 import { initDatabase } from "../../src/db/client";
@@ -17,11 +17,9 @@ const sharedMockClient = {
   start: mock(() => Promise.resolve()),
   destroy: mock(() => Promise.resolve()),
   resolvePeer: mock(async (chatId: number) => ({ _: "inputPeerChat", chat_id: chatId })),
-  call: mock(
-    async (_params: unknown): Promise<{ messages: unknown[]; users?: unknown[] }> => ({
-      messages: [],
-    }),
-  ),
+  call: mock(async (_params: unknown): Promise<{ messages: unknown[]; users?: unknown[] }> => ({
+    messages: [],
+  })),
   onNewMessage: createEmitterMock(),
   onEditMessage: createEmitterMock(),
   onDeleteMessage: createEmitterMock(),
@@ -91,6 +89,11 @@ describe("MTProto service", () => {
       chat_id: chatId,
     }));
     (sharedMockClient as any).call = mock(async (_params: any) => ({ messages: [] }));
+  });
+
+  afterEach(async () => {
+    await shutdownMtProto();
+    db.close();
   });
 
   test("isMtProtoConfigured returns true when configured", async () => {

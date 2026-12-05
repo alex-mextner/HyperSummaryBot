@@ -3,6 +3,7 @@ process.env.BOT_TOKEN = "test-bot-token";
 process.env.BOT_USERNAME = "test_bot";
 delete process.env.CLAUDE_API_TOKEN;
 delete process.env.CLAUDE_API_TOKEN2;
+delete process.env.CLAUDE_API_TOKEN3;
 process.env.ZAI_API_KEY = "test-zai-key";
 process.env.ZAI_BASE_URL = "https://test.z.ai";
 process.env.ZAI_MODEL = "test-zai-model";
