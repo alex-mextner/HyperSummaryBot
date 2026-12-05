@@ -10,13 +10,13 @@
 # the run: path). To make it a HARD block, add the check "review-threads" to branch
 # protection (admin-only, one-time).
 #
-# TAMPER-RESISTANCE — why `pull_request_target`:
-#   A merge-BLOCKING gate must not run a script the PR itself can edit (a PR could weaken the
-#   very gate it has to pass). Under `pull_request_target` the BASE-branch (trusted) copy of
-#   this workflow AND of the checked-out gate script run — the PR's version is ignored. The
-#   job reads ONLY the PR NUMBER from the event payload; it never checks out or executes
-#   PR-head code, and `permissions` stay read-only.
-#   Caveat: like any base-run gate, it does NOT run on the PR that first introduces it.
+# TRUST BOUNDARY — pull_request (#55):
+# GitHub's default policy blocks pull_request_target in public repositories.
+# pull_request runs the PR's workflow definition, so workflow edits require review.
+# The checkout pins the exact trusted BASE commit for the gate script; the job reads
+# only the PR number, keeps a read-only token and never executes PR-head code.
+# Native gh ship also rechecks live review threads before merging.
+# A manual run uses the repository's default branch for the trusted script.
 #
 # Re-evaluates: resolving a thread emits no webhook, so we also re-run on `synchronize` and
 # offer a manual `workflow_dispatch` (which REQUIRES a pr_number input — there's no PR in the
@@ -25,7 +25,7 @@
 name: review-threads
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
@@ -43,10 +43,11 @@ jobs:
     name: review-threads
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout (base branch — trusted; default ref under pull_request_target)
-        # No `ref:` — under pull_request_target the default checkout is the BASE branch, so
-        # the gate script that runs is the trusted base copy, NOT the PR's version.
+      - name: Checkout the trusted BASE-commit gate script
+        # pull_request defaults to the PR merge ref; explicitly select trusted base code.
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
 
       - name: Fail on unresolved review threads
         env:
